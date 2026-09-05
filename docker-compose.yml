@@ -244,7 +244,7 @@ services:
         VITE_CASDOOR_CLIENT_ID: ${VITE_CASDOOR_CLIENT_ID:-ragshared0client00000001-org-risk-platform}
         VITE_CASDOOR_ORGANIZATION: ${VITE_CASDOOR_ORGANIZATION:-risk-platform}
         VITE_CASDOOR_SCOPE: ${VITE_CASDOOR_SCOPE:-openid profile offline_access}
-    ports: ["${RISK_CONSOLE_HOST_PORT:-5173}:8080"]
+    ports: ["${RISK_UI_PORT:-15173}:8080"]
     depends_on:
       risk-admin: {condition: service_healthy}
     environment:

@@ -66,7 +66,7 @@ Spark 管离线批，Flink 管实时流：
 ```bash
 cp .env.example .env
 # 替换 .env 中全部占位值
-docker compose --env-file .env up -d mysql redis kafka elasticsearch kibana
+./scripts/compose.sh up -d mysql redis kafka elasticsearch kibana
 ./mvnw clean verify
 
 # 分别在终端启动
@@ -94,9 +94,9 @@ scripts\dev.cmd logs
 scripts\dev.cmd stop
 ```
 
-停止基础设施可另行执行 `docker compose --env-file .env stop`；该命令不删除数据卷。
+停止基础设施可另行执行 `./scripts/compose.sh stop`；该命令不删除数据卷。
 
-访问 `http://localhost:5173`。默认 `dev` profile 明确使用本地管理员身份，适合单机开发；共享或生产环境必须使用 `secure`。项目也已加入 `auth-platform/project-portal` 的统一能力目录，本地门户从 `http://localhost:5274` 导航到 `/login?returnTo=%2Fdashboard`，由 Risk Console 自己校验租户并发起 PKCE 登录。
+访问端口由 `auth-platform/deploy/platform-ports.env` 的 `RISK_UI_PORT` 统一分配（当前 `15173`）。默认 `dev` profile 明确使用本地管理员身份，适合单机开发；共享或生产环境必须使用 `secure`。项目也已加入 `auth-platform/project-portal` 的统一能力目录，由 Risk Console 自己校验租户并发起 PKCE 登录。
 
 ### 试一笔正式契约
 
@@ -123,6 +123,23 @@ curl -fsS http://localhost:8082/api/v1/risk/evaluations \
 
 响应包含 `decisionId`、`txnId`、`riskLevel`、`action`、`fraudScore`、`hitRules`、`ruleVersion`、`modelVersion` 和完整 `costMs`。相同 `sourceId + txnId` 重试返回首次决策，不重复创建事件或案件。
 
+### 营销发奖规则绑定
+
+运行时 seed 已为 `sourceId=MARKETING_AWARD` 绑定 `baseline-1`，规则集为
+`blacklist, threshold, model`。没有命中风险特征时默认 `ALLOW`；命中黑名单等基线规则时可返回
+`REJECT`。营销调用必须继续使用现网校验值 `channel=API`、`bizType=PAYMENT`，且
+`amount` 必须为正数；不要为营销扩展 `RiskRequest` 枚举或放宽金额校验。
+
+需要通过管理面替换 seed 时，按现有治理 API 依次执行：
+
+1. `POST /api/v1/rules/releases` 创建 DRL release。
+2. `POST /api/v1/rules/releases/{id}/submit`，再由不同审核人调用 `/{id}/approve`。
+3. `POST /api/v1/rules/releases/{id}/publish`，请求体使用
+   `{"sourceId":"MARKETING_AWARD","ruleSets":["blacklist","threshold","model"],"rolloutPercentage":100}`。
+
+发布后可用 `GET /api/v1/rules/bindings` 核对绑定。生产服务账号调用评估接口需要
+`risk.evaluate` 权限；`sourceId + txnId` 仍是幂等键。
+
 ### 完整 Compose profile
 
 ```bash
@@ -130,8 +147,8 @@ cp .env.example .env
 # 替换 .env 中全部占位值
 # 先在 ../auth-platform 幂等开通 risk-platform 租户、账号和机器客户端，
 # 再启动 risk 专属 SpiceDB 与 auth-platform-server（详见授权手册）。
-docker compose --env-file .env --profile authz up -d risk-spicedb
-docker compose --env-file .env --profile full --profile apps up -d --build
+./scripts/compose.sh --profile authz up -d risk-spicedb
+./scripts/compose.sh --profile full --profile apps up -d --build
 ```
 
 完整步骤、端口和清理说明见 [本地运行手册](docs/operations/local-development.md)，统一身份与对象授权见 [auth-platform 接入手册](docs/security/casdoor.md)。

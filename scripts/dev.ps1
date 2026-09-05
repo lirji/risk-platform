@@ -13,6 +13,7 @@ $RuntimeDir = Join-Path $RepoRoot '.run\dev'
 $PidDir = Join-Path $RuntimeDir 'pids'
 $LogDir = Join-Path $RuntimeDir 'logs'
 $EnvFile = Join-Path $RepoRoot '.env'
+$PlatformPortsFile = Join-Path (Split-Path -Parent $RepoRoot) 'auth-platform\deploy\platform-ports.env'
 $Services = @('fraud-gateway', 'risk-admin', 'risk-console')
 $Monitoring = $false
 $StatusExitCode = 0
@@ -112,6 +113,22 @@ function Import-DotEnv {
     }
 }
 
+function Import-PlatformPorts {
+    if (Test-Path $PlatformPortsFile) {
+        foreach ($Line in Get-Content $PlatformPortsFile) {
+            $Trimmed = $Line.Trim()
+            if (-not $Trimmed -or $Trimmed.StartsWith('#')) { continue }
+            if ($Trimmed -notmatch '^([A-Z][A-Z0-9_]*)=(\d+)$') {
+                throw "Invalid central port registry line: $Trimmed"
+            }
+            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+        }
+    }
+    if (-not [Environment]::GetEnvironmentVariable('RISK_UI_PORT', 'Process')) {
+        [Environment]::SetEnvironmentVariable('RISK_UI_PORT', '15173', 'Process')
+    }
+}
+
 function Invoke-Checked([scriptblock]$Command, [string]$Description) {
     & $Command
     if ($LASTEXITCODE -ne 0) {
@@ -157,6 +174,8 @@ function Start-DevStack {
     $MavenWrapper = Join-Path $RepoRoot 'mvnw.cmd'
     if (-not (Test-Path $MavenWrapper)) { throw "Maven Wrapper not found: $MavenWrapper" }
     Import-DotEnv
+    Import-PlatformPorts
+    $RiskUiPort = [Environment]::GetEnvironmentVariable('RISK_UI_PORT', 'Process')
 
     foreach ($Name in $Services) {
         Remove-StalePid $Name
@@ -192,12 +211,12 @@ function Start-DevStack {
 
     Start-LoggedProcess 'fraud-gateway' 'java' @('-jar', (Find-RunnableJar 'fraud-gateway')) $RepoRoot
     Start-LoggedProcess 'risk-admin' 'java' @('-jar', (Find-RunnableJar 'risk-admin')) $RepoRoot
-    Start-LoggedProcess 'risk-console' 'npm.cmd' @('run', 'dev', '--', '--host', '0.0.0.0') $ConsoleDir
+    Start-LoggedProcess 'risk-console' 'npm.cmd' @('run', 'dev', '--', '--host', '0.0.0.0', '--port', $RiskUiPort, '--strictPort') $ConsoleDir
 
     $script:Monitoring = $true
     Write-Host ''
     Write-Host 'Development stack is running:'
-    Write-Host '  Console:        http://localhost:5173'
+    Write-Host "  Console:        http://localhost:$RiskUiPort (central registry)"
     Write-Host '  Fraud gateway:  http://localhost:8082'
     Write-Host '  Management API: http://localhost:8083'
     Write-Host 'Press Ctrl+C to stop application processes; infrastructure containers remain running.'

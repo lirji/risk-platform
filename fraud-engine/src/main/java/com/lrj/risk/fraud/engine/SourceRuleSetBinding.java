@@ -29,6 +29,9 @@ public class SourceRuleSetBinding implements RuleSetBindingPort {
     public SourceRuleSetBinding() {
         bindings.put("MOBILE_TRANSFER", new Binding(
                 new RuleBinding(BASELINE_RULESETS, "baseline-1"), null, 100, null));
+        // 营销发奖沿用已验证的基线规则集；小额/无命中特征默认 ALLOW，命中黑名单等规则仍可 REJECT。
+        bindings.put("MARKETING_AWARD", new Binding(
+                new RuleBinding(BASELINE_RULESETS, "baseline-1"), null, 100, null));
     }
 
     /** 解析某来源绑定的规则集 (agenda-group) 列表; 未配置则返回默认。 */

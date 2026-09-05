@@ -103,6 +103,14 @@ load_env() {
   . "${ENV_FILE}"
   set +a
 
+  # 工作区统一入口端口优先于旧 .env 中的 RISK_CONSOLE_HOST_PORT。
+  local platform_ports_loader="${PLATFORM_PORTS_LOADER:-${REPO_ROOT}/../auth-platform/deploy/load-platform-ports.sh}"
+  if [[ -r "${platform_ports_loader}" ]]; then
+    # shellcheck source=/dev/null
+    . "${platform_ports_loader}"
+  fi
+  export RISK_UI_PORT="${RISK_UI_PORT:-15173}"
+
   # Spring's dev profile intentionally keeps H2 for persistence, but Redis and
   # Kafka still use the Compose services. Map their host-port overrides unless
   # the caller supplied application-specific connection settings.
@@ -186,13 +194,14 @@ start_apps() {
 
   start_process fraud-gateway "${REPO_ROOT}" java -jar "${gateway_jar}"
   start_process risk-admin "${REPO_ROOT}" java -jar "${admin_jar}"
-  start_process risk-console "${REPO_ROOT}/risk-console" npm run dev -- --host 0.0.0.0
+  start_process risk-console "${REPO_ROOT}/risk-console" \
+    npm run dev -- --host 0.0.0.0 --port "${RISK_UI_PORT}" --strictPort
 
   MONITORING=true
   trap on_exit EXIT INT TERM
 
   printf '\nDevelopment stack is running:\n'
-  printf '  Console:        http://localhost:5173\n'
+  printf '  Console:        http://localhost:%s (中央注册端口)\n' "${RISK_UI_PORT}"
   printf '  Fraud gateway:  http://localhost:8082\n'
   printf '  Management API: http://localhost:8083\n'
   printf 'Press Ctrl+C to stop application processes; infrastructure containers remain running.\n\n'

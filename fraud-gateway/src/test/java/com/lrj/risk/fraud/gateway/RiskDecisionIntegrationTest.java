@@ -131,6 +131,25 @@ class RiskDecisionIntegrationTest {
     }
 
     @Test
+    void marketingAwardSourceCanAllowAndRejectThroughItsSeedBinding() throws Exception {
+        mvc.perform(post("/api/v1/risk/evaluations")
+                        .contentType("application/json")
+                        .content(requestJson("MARKETING_AWARD", "award-allow", Instant.now())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("ALLOW"))
+                .andExpect(jsonPath("$.ruleVersion").value("baseline-1"));
+
+        when(featureReader.fetch("account-1"))
+                .thenReturn(new FeatureSnapshot(java.util.Map.of("blacklist", "true")));
+        mvc.perform(post("/api/v1/risk/evaluations")
+                        .contentType("application/json")
+                        .content(requestJson("MARKETING_AWARD", "award-reject", Instant.now())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("REJECT"))
+                .andExpect(jsonPath("$.hitRules[0]").value("BLACKLIST_ACCOUNT"));
+    }
+
+    @Test
     void invalidFieldsAndFutureEventReturnStableValidationError() throws Exception {
         mvc.perform(post("/api/v1/risk/evaluations")
                         .contentType("application/json").content("{}"))
@@ -146,11 +165,16 @@ class RiskDecisionIntegrationTest {
     }
 
     private String requestJson(String txnId, Instant eventTime) throws Exception {
+        return requestJson("MOBILE_TRANSFER", txnId, eventTime);
+    }
+
+    private String requestJson(String sourceId, String txnId, Instant eventTime) throws Exception {
+        boolean marketingAward = "MARKETING_AWARD".equals(sourceId);
         return objectMapper.writeValueAsString(java.util.Map.ofEntries(
-                java.util.Map.entry("sourceId", "MOBILE_TRANSFER"),
+                java.util.Map.entry("sourceId", sourceId),
                 java.util.Map.entry("txnId", txnId),
-                java.util.Map.entry("channel", "MOBILE"),
-                java.util.Map.entry("bizType", "TRANSFER"),
+                java.util.Map.entry("channel", marketingAward ? "API" : "MOBILE"),
+                java.util.Map.entry("bizType", marketingAward ? "PAYMENT" : "TRANSFER"),
                 java.util.Map.entry("accountNo", "account-1"),
                 java.util.Map.entry("counterpartyAccount", "account-2"),
                 java.util.Map.entry("amount", 10_000),

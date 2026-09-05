@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
 class SourceRuleSetBindingTest {
 
     @Test
+    void marketingAwardHasBaselineSeedBinding() {
+        RuleBinding binding = new SourceRuleSetBinding().resolve("MARKETING_AWARD", "award-001");
+        assertEquals("baseline-1", binding.version());
+        assertEquals(List.of("blacklist", "threshold", "model"), binding.ruleSets());
+    }
+
+    @Test
     void rolloutIsDeterministicAndCanKeepAllTrafficOnPreviousVersion() {
         var bindings = new SourceRuleSetBinding();
         bindings.bind("BANK_A", List.of("new"), "rules-2", 0,
