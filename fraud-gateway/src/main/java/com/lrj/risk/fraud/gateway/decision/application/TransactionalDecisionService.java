@@ -47,6 +47,8 @@ public class TransactionalDecisionService {
     private final Duration maxFutureSkew;
     private final DecisionTelemetry telemetry;
     private final DecisionCommitService commitService;
+    private final String transactionTopic;
+    private final String decisionTopic;
 
     public TransactionalDecisionService(
             DecisionRepository repository,
@@ -58,7 +60,9 @@ public class TransactionalDecisionService {
             DecisionTelemetry telemetry,
             DecisionCommitService commitService,
             @Value("${risk.decision.max-event-age:P90D}") Duration maxEventAge,
-            @Value("${risk.decision.max-future-skew:PT5M}") Duration maxFutureSkew) {
+            @Value("${risk.decision.max-future-skew:PT5M}") Duration maxFutureSkew,
+            @Value("${RISK_KAFKA_TRANSACTION_TOPIC:transaction.v1}") String transactionTopic,
+            @Value("${RISK_KAFKA_DECISION_TOPIC:decision.v1}") String decisionTopic) {
         this.repository = repository;
         this.featureReader = featureReader;
         this.fraudDecisionService = fraudDecisionService;
@@ -69,6 +73,8 @@ public class TransactionalDecisionService {
         this.commitService = commitService;
         this.maxEventAge = maxEventAge;
         this.maxFutureSkew = maxFutureSkew;
+        this.transactionTopic = transactionTopic;
+        this.decisionTopic = decisionTopic;
     }
 
     public RiskDecisionResult evaluate(EvaluateTransactionCommand command, TransactionKey key) {
@@ -181,9 +187,9 @@ public class TransactionalDecisionService {
                 decision.modelVersion(), decision.costMs());
         return List.of(
                 new OutboxMessage(txnMetadata.eventId(), "Transaction", command.txnId(),
-                        "transaction.v1", command.accountNo(), json(transactionEvent), now),
+                        transactionTopic, command.accountNo(), json(transactionEvent), now),
                 new OutboxMessage(decisionMetadata.eventId(), "Decision", decision.decisionId(),
-                        "decision.v1", command.accountNo(), json(decisionEvent), now));
+                        decisionTopic, command.accountNo(), json(decisionEvent), now));
     }
 
     private DecisionRiskLevel toContractLevel(String riskLevel) {

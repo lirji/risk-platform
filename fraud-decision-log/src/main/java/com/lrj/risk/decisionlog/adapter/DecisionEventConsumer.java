@@ -17,7 +17,8 @@ public class DecisionEventConsumer {
         this.index = index;
     }
 
-    @KafkaListener(topics = "decision.v1", groupId = "fraud-decision-log-v1")
+    @KafkaListener(topics = "${RISK_KAFKA_DECISION_TOPIC:decision.v1}",
+            groupId = "${RISK_KAFKA_DECISION_LOG_GROUP:risk.fraud-decision-log-v1}")
     public void consume(String payload) {
         try {
             index.index(mapper.readValue(payload, DecisionEventV1.class));

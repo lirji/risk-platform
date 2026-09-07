@@ -3,7 +3,7 @@
   "config": {
     "connector.class": "io.debezium.connector.mysql.MySqlConnector",
     "tasks.max": "1",
-    "database.hostname": "mysql",
+    "database.hostname": "infra-mysql84",
     "database.port": "3306",
     "database.user": "${env:DEBEZIUM_DB_USER}",
     "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
@@ -11,7 +11,7 @@
     "topic.prefix": "risk-cdc",
     "database.include.list": "risk_platform",
     "table.include.list": "risk_platform.business_transaction",
-    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.bootstrap.servers": "infra-kafka38:9092",
     "schema.history.internal.kafka.topic": "risk-cdc.schema-history",
     "include.schema.changes": "false",
     "snapshot.mode": "initial",
@@ -24,9 +24,9 @@
     "transforms.unwrap.add.fields": "op,table,source.ts_ms",
     "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter",
     "transforms.route.regex": "risk-cdc\\.risk_platform\\.business_transaction",
-    "transforms.route.replacement": "business-transaction.cdc.v1",
+    "transforms.route.replacement": "risk.business-transaction.cdc.v1",
     "errors.tolerance": "all",
-    "errors.deadletterqueue.topic.name": "business-transaction.cdc.v1.DLT",
+    "errors.deadletterqueue.topic.name": "risk.business-transaction.cdc.v1.DLT",
     "errors.deadletterqueue.context.headers.enable": "true",
     "errors.log.enable": "true"
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 初始化离线评级引擎 (架构 A): 灌 MySQL 配置中心 schema+种子 + 造 ES 标签数据源。
-# 前置: docker compose up -d mysql elasticsearch
+# 前置: 已运行 scripts/bootstrap-dev-infra.sh，并启动项目 Elasticsearch。
 # 用法: ./scripts/setup-rating.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,19 +12,26 @@ if [ -f .env ]; then
 fi
 
 MYSQL_HOST="${MYSQL_HOST:-127.0.0.1}"
-MYSQL_PORT="${MYSQL_PORT:-13307}"
+MYSQL_PORT="${MYSQL_PORT:-43306}"
 ES_URL="${ES_URL:-http://localhost:9200}"
-: "${MYSQL_ROOT_PASSWORD:?copy .env.example to .env and set MYSQL_ROOT_PASSWORD}"
+: "${MYSQL_USER:?set MYSQL_USER in .env}"
+: "${MYSQL_PWD:?set MYSQL_PWD in .env}"
+
+./scripts/bootstrap-dev-infra.sh
 
 echo "[1/3] 等 MySQL 就绪 ($MYSQL_HOST:$MYSQL_PORT)..."
 for i in $(seq 1 30); do
-  if docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" risk-mysql mysqladmin ping -uroot --silent >/dev/null 2>&1; then break; fi
+  if docker run --rm --network dev-infra -e MYSQL_PWD="$MYSQL_PWD" mysql:8.4 \
+      mysqladmin ping -hinfra-mysql84 -u"$MYSQL_USER" --silent >/dev/null 2>&1; then break; fi
   sleep 2
 done
 
 echo "[2/3] 灌入配置中心 schema + 种子..."
-docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" -i risk-mysql mysql -uroot risk_platform < sql/rating-config-schema.sql
-echo "  规则数: $(docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" risk-mysql mysql -uroot -N -e 'SELECT COUNT(*) FROM risk_platform.t_score_rule')"
+docker run --rm --network dev-infra -e MYSQL_PWD="$MYSQL_PWD" -i mysql:8.4 \
+  mysql -hinfra-mysql84 -u"$MYSQL_USER" risk_platform < sql/rating-config-schema.sql
+rule_count="$(docker run --rm --network dev-infra -e MYSQL_PWD="$MYSQL_PWD" mysql:8.4 \
+  mysql -hinfra-mysql84 -u"$MYSQL_USER" -N -e 'SELECT COUNT(*) FROM risk_platform.t_score_rule')"
+echo "  规则数: ${rule_count}"
 
 echo "[3/3] 造 ES 标签数据源 cust-tags (3 个客户)..."
 # 仅保留 ES 拥有的行为标签; 历史聚合(amount_90d/txn_cnt_90d/counterparty)由 Hive 宽表提供, 引擎内 join。

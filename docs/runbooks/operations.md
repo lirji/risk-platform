@@ -20,6 +20,17 @@ Use the Rules page or `POST /api/v1/rules/releases/{activeReleaseId}/rollback` w
 
 Canary selection is deterministic by `sourceId + txnId`; repeated evaluations stay in the same cohort. Shadow releases never change the returned action. Compare the active/candidate metrics before promotion, and roll back the active release if latency or action distribution regresses.
 
+## Marketing award evaluations
+
+Marketing award calls use `sourceId=MARKETING_AWARD`, `channel=API` and `bizType=PAYMENT`; `sourceId + txnId` remains the immutable idempotency key. If award requests unexpectedly fail or all return the same action:
+
+1. Query `GET /api/v1/rules/bindings` and confirm `MARKETING_AWARD` still points to an approved active release containing `blacklist`, `threshold` and `model`.
+2. Search the immutable decision by the marketing `sourceRequestId` (sent as `txnId`) and compare `hitRules`, `ruleVersion`, `modelVersion` and feature availability. Do not ask marketing to change the idempotency key merely to force another decision.
+3. Distinguish a business `REJECT/CHALLENGE/REVIEW` from feature/Redis/rule/model unavailability. The latter must remain fail-safe; never change the fallback to ALLOW to drain an award backlog.
+4. If a bad release caused the change, use the normal source-scoped rollback with `{"sourceId":"MARKETING_AWARD"}` and verify repeated evaluations retain their original result while new transaction IDs use the restored binding.
+
+The marketing caller treats risk timeout, 5xx and degraded-feature challenge as unavailable and records a fail-closed block before returning 503. Recovering this platform therefore does not automatically emit an award; operators must reconcile marketing block records rather than deleting risk decisions or replaying them as new transactions.
+
 ## Model rollback
 
 Use the Models page or `POST /api/v1/models/{retiredModelId}/rollback`. Only a previously reviewed and activated model is eligible. Artifact URI prefix and checksum are verified by the gateway before the PMML scorer swaps its atomic reference.

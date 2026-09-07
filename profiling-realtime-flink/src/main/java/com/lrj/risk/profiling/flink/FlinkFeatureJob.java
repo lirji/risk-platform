@@ -16,7 +16,6 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
 public final class FlinkFeatureJob {
 
-    static final String TOPIC = "transaction.v1";
     private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
 
     private FlinkFeatureJob() {
@@ -24,6 +23,7 @@ public final class FlinkFeatureJob {
 
     public static void main(String[] args) throws Exception {
         String bootstrap = System.getenv().getOrDefault("KAFKA_BOOTSTRAP", "localhost:9092");
+        String topic = System.getenv().getOrDefault("RISK_KAFKA_TRANSACTION_TOPIC", "transaction.v1");
         String checkpointUri = System.getenv().getOrDefault("FLINK_CHECKPOINT_URI",
                 "file:///tmp/risk-platform-flink-checkpoints");
         String zoneId = System.getenv().getOrDefault("FEATURE_TIME_ZONE", "UTC");
@@ -39,8 +39,8 @@ public final class FlinkFeatureJob {
 
         KafkaSource<String> source = KafkaSource.<String>builder()
                 .setBootstrapServers(bootstrap)
-                .setTopics(TOPIC)
-                .setGroupId("flink-feature-v1")
+                .setTopics(topic)
+                .setGroupId("risk.flink-feature-v1")
                 .setStartingOffsets(OffsetsInitializer.earliest())
                 .setValueOnlyDeserializer(new SimpleStringSchema())
                 .build();

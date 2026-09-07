@@ -20,6 +20,7 @@ spring:
       # 对应 docker-compose 的 redis; 连接参数可用环境变量覆盖
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       # 连不上不阻塞启动, 首次取特征失败会被 RedisFeatureClient 降级捕获
       timeout: 200ms
   kafka:
@@ -41,6 +42,8 @@ spring:
           enabled: false
 
 risk:
+  redis:
+    key-prefix: ${REDIS_KEY_PREFIX:}
   security:
     pii-hmac-key: ${PII_HMAC_KEY:local-development-only}
   outbox:

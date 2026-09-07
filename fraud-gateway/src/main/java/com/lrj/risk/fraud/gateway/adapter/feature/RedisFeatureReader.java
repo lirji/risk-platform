@@ -7,6 +7,7 @@ import com.lrj.risk.feature.application.port.FeatureReader;
 import com.lrj.risk.feature.domain.FeatureSnapshot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -15,12 +16,16 @@ import org.springframework.stereotype.Component;
 public class RedisFeatureReader implements FeatureReader {
 
     private static final Logger log = LoggerFactory.getLogger(RedisFeatureReader.class);
-    private static final String KEY_PREFIX = "feature:";
-
     private final StringRedisTemplate redis;
+    private final String keyPrefix;
 
-    public RedisFeatureReader(StringRedisTemplate redis) {
+    /**
+     * 注入项目级键前缀，避免共享 Redis 中不同项目的账号特征相互覆盖。
+     */
+    public RedisFeatureReader(StringRedisTemplate redis,
+                              @Value("${risk.redis.key-prefix:}") String keyPrefix) {
         this.redis = redis;
+        this.keyPrefix = keyPrefix;
     }
 
     @Override
@@ -29,7 +34,8 @@ public class RedisFeatureReader implements FeatureReader {
             return FeatureSnapshot.empty();
         }
         try {
-            Map<Object, Object> entries = redis.opsForHash().entries(KEY_PREFIX + "{" + entityKey + "}");
+            Map<Object, Object> entries = redis.opsForHash().entries(
+                    keyPrefix + "feature:{" + entityKey + "}");
             if (entries == null || entries.isEmpty()) {
                 return FeatureSnapshot.empty();
             }

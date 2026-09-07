@@ -5,10 +5,11 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     consumer:
-      group-id: realtime-feature-v1
+      group-id: risk.realtime-feature-v1
       auto-offset-reset: earliest
       enable-auto-commit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -18,5 +19,7 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 risk:
+  redis:
+    key-prefix: ${REDIS_KEY_PREFIX:}
   feature:
     zone: ${FEATURE_TIME_ZONE:UTC}

@@ -5,9 +5,10 @@ spring:
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
       config:
+        namespace: ${NACOS_NAMESPACE:risk-platform}
         import-check:
           enabled: true
 

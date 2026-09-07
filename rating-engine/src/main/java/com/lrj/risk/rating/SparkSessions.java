@@ -25,7 +25,7 @@ final class SparkSessions {
                 .master(System.getenv().getOrDefault("SPARK_MASTER", "local[*]"))
                 .config("spark.ui.enabled", "false")
                 .config("spark.sql.catalogImplementation", "hive")
-                .config("spark.sql.warehouse.dir", "s3a://warehouse")
+                .config("spark.sql.warehouse.dir", "s3a://risk-warehouse")
                 .config("spark.hadoop.hive.metastore.uris", metastore)
                 .config("spark.hadoop.fs.s3a.endpoint", s3Endpoint)
                 .config("spark.hadoop.fs.s3a.access.key", s3Access)

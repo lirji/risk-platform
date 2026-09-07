@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 初始化离线层 Hive (架构 A): 拉起 MinIO + Hive Metastore, 建 risk_dw 库 + 两张宽表并灌数。
-# 存算分离: 元数据进 Metastore(后端复用 risk-mysql), parquet 数据落 MinIO/S3A。
-# 前置: docker compose up -d mysql      用法: ./scripts/setup-hive.sh
+# 存算分离: 元数据进共享 MySQL 独立库，parquet 落共享 MinIO 独立 bucket。
+# 用法: ./scripts/setup-hive.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -f .env ]; then
@@ -10,7 +10,7 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-: "${MYSQL_ROOT_PASSWORD:?copy .env.example to .env and set MYSQL_ROOT_PASSWORD}"
+: "${RISK_METASTORE_DB_PASSWORD:?set RISK_METASTORE_DB_PASSWORD in .env}"
 : "${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}"
 : "${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}"
 
@@ -21,12 +21,13 @@ if [ ! -f libs/mysql-connector-j.jar ]; then
   cp libs/mysql-connector-j-*.jar libs/mysql-connector-j.jar
 fi
 
-echo "[2/5] 拉起 MinIO + 建桶 + Hive Metastore (profile=hive)..."
-docker compose --env-file .env --profile hive up -d minio minio-init hive-metastore
+echo "[2/5] 确保 dev-infra 资源就绪，并拉起 Hive Metastore..."
+./scripts/bootstrap-dev-infra.sh
+docker compose --env-file .env --profile hive up -d hive-metastore
 
-echo "[3/5] 等 MinIO(9000) + Metastore(9083) 就绪..."
+echo "[3/5] 等 Metastore(9083) 就绪..."
 for i in $(seq 1 60); do
-  if nc -z localhost 9000 2>/dev/null && nc -z localhost 9083 2>/dev/null; then break; fi
+  if nc -z localhost 9083 2>/dev/null; then break; fi
   sleep 2
 done
 nc -z localhost 9083 2>/dev/null || { echo "Metastore 未就绪, 看日志: docker logs risk-hive-metastore"; exit 1; }

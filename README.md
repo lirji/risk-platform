@@ -42,7 +42,7 @@ Decision/Outbox + 案件终态标签 --> Hive 隐私事实 --> 离线画像 / �
 
 - Java 21、Spring Boot 3.3.5、Spring Security OAuth2/OIDC
 - Drools 8.44.2、JPMML、Spark 4、Flink 2
-- MySQL 8、Redis 7、Kafka 3.7、Elasticsearch/Kibana 8.13、MinIO/Hive
+- MySQL 8.4、Redis 7、Kafka 3.8、Elasticsearch/Kibana 8.13、MinIO/Hive
 - React 19、TypeScript、Vite、React Router、TanStack Query、Radix UI、Recharts
 - auth-platform（Casdoor + SpiceDB）、Nacos、Prometheus/Grafana、SkyWalking、Docker Compose、Helm
 
@@ -66,7 +66,8 @@ Spark 管离线批，Flink 管实时流：
 ```bash
 cp .env.example .env
 # 替换 .env 中全部占位值
-./scripts/compose.sh up -d mysql redis kafka elasticsearch kibana
+./scripts/bootstrap-dev-infra.sh
+./scripts/compose.sh up -d elasticsearch kibana
 ./mvnw clean verify
 
 # 分别在终端启动
@@ -77,8 +78,8 @@ cd risk-console && npm ci && npm run dev
 
 也可以通过仓库启动器一次启动核心基础设施、两个 API 与控制台。启动器将日志和 PID
 写入 `.run/dev`，任一应用异常退出或按下 `Ctrl+C` 时会清理其余应用进程，但会保留
-MySQL、Redis、Kafka、Elasticsearch 和 Kibana 容器及数据。它会读取 `.env` 中的
-Redis/Kafka 宿主端口覆盖，同时保留 `dev` profile 的 H2 开发数据库：
+`dev-infra` 的 MySQL/Redis/Kafka/MinIO/Nacos 以及项目专属 Elasticsearch/Kibana。
+`dev` profile 仍使用 H2，但 Redis/Kafka 连接统一指向共享宿主端口：
 
 ```bash
 # macOS / Linux；start 为默认子命令
@@ -94,7 +95,21 @@ scripts\dev.cmd logs
 scripts\dev.cmd stop
 ```
 
-停止基础设施可另行执行 `./scripts/compose.sh stop`；该命令不删除数据卷。
+停止项目专属基础设施可执行 `./scripts/compose.sh stop`；共享服务由
+`../dev-infra/bin/dev-infra` 统一管理。两者都不会在日常停止时删除数据卷。
+`scripts/dev.sh` / `dev.ps1` 的日常 H2 模式只启动共享 Redis/Kafka；完整 `apps/full/hive`
+环境启动前再运行 `./scripts/bootstrap-dev-infra.sh`。
+
+### dev-infra 共享边界与迁移
+
+MySQL、Redis、Kafka、MinIO 和 Nacos 复用 `../dev-infra`。项目分别使用独立数据库/账号、
+`risk:` Redis 键前缀、`risk.*` Kafka Topic、`risk-warehouse` / `risk-models` bucket
+和 `risk-platform` Nacos namespace。Elasticsearch/Kibana 因中央基础设施未提供兼容实例而保留专属；
+SpiceDB 的 PostgreSQL 属于第三方生命周期数据，也继续专属。
+
+从旧 Compose 迁移时运行 `./scripts/migrate-to-dev-infra.sh`。脚本先备份 MySQL/Redis，
+再导入共享实例并停止旧容器；旧容器、数据卷和 `.run/dev-infra-migration/`
+下的时间戳备份都会保留，便于回滚。
 
 访问端口由 `auth-platform/deploy/platform-ports.env` 的 `RISK_UI_PORT` 统一分配（当前 `15173`）。默认 `dev` profile 明确使用本地管理员身份，适合单机开发；共享或生产环境必须使用 `secure`。项目也已加入 `auth-platform/project-portal` 的统一能力目录，由 Risk Console 自己校验租户并发起 PKCE 登录。
 
@@ -147,6 +162,7 @@ cp .env.example .env
 # 替换 .env 中全部占位值
 # 先在 ../auth-platform 幂等开通 risk-platform 租户、账号和机器客户端，
 # 再启动 risk 专属 SpiceDB 与 auth-platform-server（详见授权手册）。
+./scripts/bootstrap-dev-infra.sh
 ./scripts/compose.sh --profile authz up -d risk-spicedb
 ./scripts/compose.sh --profile full --profile apps up -d --build
 ```
@@ -200,11 +216,13 @@ Hive/MinIO 初始化由 `scripts/setup-hive.sh` 完成，评级 fixture 由 `scr
 - 运行时 OpenAPI：服务启动后的 `/v3/api-docs` 和 `/swagger-ui.html`
 - JSON Schema：`platform-contracts/src/main/resources/schema/`
 
-事件主题为 `transaction.v1`、`decision.v1`、`risk-signal.v1` 及对应 `.DLT`。旧文档中的 `txn-events` 和 `/risk/evaluate` 不再是正式写契约。
+事件载荷契约为 `transaction.v1`、`decision.v1`、`risk-signal.v1`；在共享 Broker 中的
+物理 Topic 为 `risk.transaction.v1`、`risk.decision.v1`、`risk.signal.v1` 及对应 `.DLT`。
+旧文档中的 `txn-events` 和 `/risk/evaluate` 不再是正式写契约。
 
 ## 监控与运维
 
-`GET /actuator/prometheus` 暴露完整 HTTP 直方图、决策分阶段耗时、规则命中、模型分布和 Outbox 计数。`full` profile 预置 Prometheus 告警、Grafana dashboard、Kibana saved objects、Kafka exporter、SkyWalking OAP/UI 和 Nacos 外置可变配置。
+`GET /actuator/prometheus` 暴露完整 HTTP 直方图、决策分阶段耗时、规则命中、模型分布和 Outbox 计数。四个应用容器默认通过共享 OpenTelemetry Java Agent 把 trace 发送到同级 `dev-infra` 的 Collector/Tempo，并在统一 Grafana 查看；先运行 `cd ../dev-infra && make marketing-obs`。`full` profile 继续提供项目告警、Kibana、Kafka exporter 和 Nacos，原 SkyWalking OAP/UI 仅由显式 `legacy-skywalking` profile 启动，禁止同一 JVM 同时挂两个 Agent。
 
 故障处理、DLT 重放、规则/模型回滚和备份恢复见 [运维手册](docs/runbooks/operations.md)。
 

@@ -37,7 +37,7 @@ public class HiveSeedJob {
         if (!"true".equalsIgnoreCase(System.getenv("ALLOW_FIXTURE_SEED"))) {
             throw new IllegalStateException("refusing to overwrite local fixture tables without ALLOW_FIXTURE_SEED=true");
         }
-        String warehouseBase = System.getenv().getOrDefault("WAREHOUSE_BASE", "s3a://warehouse/risk_dw");
+        String warehouseBase = System.getenv().getOrDefault("WAREHOUSE_BASE", "s3a://risk-warehouse/risk_dw");
 
         SparkSession spark = SparkSessions.builder("hive-seed");
         try {

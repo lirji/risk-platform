@@ -35,6 +35,8 @@ public final class RiskFactIngestionJob {
     public static void main(String[] args) {
         String watermark = Timestamp.from(Instant.parse(
                 System.getenv().getOrDefault("FACT_WATERMARK", "1970-01-01T00:00:00Z"))).toString();
+        String transactionTopic = safeTopic(System.getenv().getOrDefault(
+                "RISK_KAFKA_TRANSACTION_TOPIC", "transaction.v1"));
         String hmacKey = requiredEnv("PII_HMAC_KEY");
         SparkSession spark = session();
         spark.udf().register("risk_hmac", (UDF1<String, String>) value -> hmac(value, hmacKey),
@@ -42,8 +44,8 @@ public final class RiskFactIngestionJob {
         try {
             Dataset<Row> transactionOutbox = mysql(spark, """
                     SELECT payload FROM outbox_event
-                     WHERE topic='transaction.v1' AND created_at >= '%s'
-                    """.formatted(watermark));
+                     WHERE topic='%s' AND created_at >= '%s'
+                    """.formatted(transactionTopic, watermark));
             Dataset<Row> decisions = mysql(spark, """
                     SELECT source_id, txn_id, account_token, feature_snapshot_json, created_at
                       FROM risk_decision WHERE created_at >= '%s'
@@ -108,8 +110,8 @@ public final class RiskFactIngestionJob {
     private static Dataset<Row> mysql(SparkSession spark, String query) {
         return spark.read().format("jdbc")
                 .option("url", System.getenv().getOrDefault("MYSQL_URL",
-                        "jdbc:mysql://localhost:13307/risk_platform?useSSL=false&allowPublicKeyRetrieval=true"))
-                .option("user", System.getenv().getOrDefault("MYSQL_USER", "root"))
+                        "jdbc:mysql://localhost:43306/risk_platform?useSSL=false&allowPublicKeyRetrieval=true"))
+                .option("user", System.getenv().getOrDefault("MYSQL_USER", "risk_platform"))
                 .option("password", requiredEnv("MYSQL_PWD"))
                 .option("driver", "com.mysql.cj.jdbc.Driver")
                 .option("dbtable", "(" + query + ") risk_increment")
@@ -139,7 +141,7 @@ public final class RiskFactIngestionJob {
                 .config("spark.sql.catalogImplementation", "hive")
                 .config("spark.hadoop.hive.metastore.uris",
                         System.getenv().getOrDefault("HIVE_METASTORE_URIS", "thrift://localhost:9083"))
-                .config("spark.sql.warehouse.dir", "s3a://warehouse")
+                .config("spark.sql.warehouse.dir", "s3a://risk-warehouse")
                 .config("spark.hadoop.fs.s3a.endpoint",
                         System.getenv().getOrDefault("S3_ENDPOINT", "http://localhost:9000"))
                 .config("spark.hadoop.fs.s3a.access.key", requiredEnv("S3_ACCESS_KEY"))
@@ -160,5 +162,13 @@ public final class RiskFactIngestionJob {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) throw new IllegalStateException(name + " must be set");
         return value;
+    }
+
+    /** 额外校验环境变量，因为 Spark JDBC 子查询无法使用预编译占位符。 */
+    private static String safeTopic(String topic) {
+        if (!topic.matches("[A-Za-z0-9._-]+")) {
+            throw new IllegalArgumentException("invalid Kafka topic name");
+        }
+        return topic;
     }
 }

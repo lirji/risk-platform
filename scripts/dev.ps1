@@ -103,12 +103,12 @@ function Import-DotEnv {
     }
     if (-not [Environment]::GetEnvironmentVariable('REDIS_PORT', 'Process')) {
         $RedisPort = [Environment]::GetEnvironmentVariable('REDIS_HOST_PORT', 'Process')
-        if (-not $RedisPort) { $RedisPort = '6379' }
+        if (-not $RedisPort) { $RedisPort = '46379' }
         [Environment]::SetEnvironmentVariable('REDIS_PORT', $RedisPort, 'Process')
     }
     if (-not [Environment]::GetEnvironmentVariable('KAFKA_BOOTSTRAP', 'Process')) {
         $KafkaPort = [Environment]::GetEnvironmentVariable('KAFKA_HOST_PORT', 'Process')
-        if (-not $KafkaPort) { $KafkaPort = '9092' }
+        if (-not $KafkaPort) { $KafkaPort = '49092' }
         [Environment]::SetEnvironmentVariable('KAFKA_BOOTSTRAP', "localhost:$KafkaPort", 'Process')
     }
 }
@@ -186,8 +186,14 @@ function Start-DevStack {
 
     Write-Host 'Starting core infrastructure...'
     Invoke-Checked {
+        $DevInfraRoot = Join-Path (Split-Path -Parent $RepoRoot) 'dev-infra'
+        & docker compose --env-file (Join-Path $DevInfraRoot '.env') `
+            -f (Join-Path $DevInfraRoot 'compose.yaml') `
+            up -d redis7 kafka38
+    } 'dev-infra startup'
+    Invoke-Checked {
         & docker compose --env-file $EnvFile -f (Join-Path $RepoRoot 'docker-compose.yml') `
-            up -d mysql redis kafka elasticsearch kibana
+            up -d elasticsearch kibana
     } 'Docker Compose startup'
 
     Write-Host 'Building backend applications with the Maven Wrapper...'
@@ -246,7 +252,10 @@ function Show-Status {
     if ($null -ne (Get-Command docker -ErrorAction SilentlyContinue) -and (Test-Path $EnvFile)) {
         Write-Host "`nCore containers:"
         & docker compose --env-file $EnvFile -f (Join-Path $RepoRoot 'docker-compose.yml') `
-            ps mysql redis kafka elasticsearch kibana
+            ps elasticsearch kibana
+        $DevInfraRoot = Join-Path (Split-Path -Parent $RepoRoot) 'dev-infra'
+        & docker compose --env-file (Join-Path $DevInfraRoot '.env') `
+            -f (Join-Path $DevInfraRoot 'compose.yaml') ps mysql84 redis7 kafka38 minio nacos243
     }
     if (-not $AllRunning) { $script:StatusExitCode = 1 }
 }

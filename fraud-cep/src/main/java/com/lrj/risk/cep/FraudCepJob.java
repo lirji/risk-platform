@@ -31,11 +31,13 @@ public final class FraudCepJob {
 
     public static void main(String[] args) throws Exception {
         String bootstrap = System.getenv().getOrDefault("KAFKA_BOOTSTRAP", "localhost:9092");
+        String transactionTopic = System.getenv().getOrDefault("RISK_KAFKA_TRANSACTION_TOPIC", "transaction.v1");
+        String signalTopic = System.getenv().getOrDefault("RISK_KAFKA_SIGNAL_TOPIC", "risk-signal.v1");
         StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
         environment.enableCheckpointing(10_000);
 
         KafkaSource<String> source = KafkaSource.<String>builder()
-                .setBootstrapServers(bootstrap).setTopics("transaction.v1").setGroupId("fraud-cep-v1")
+                .setBootstrapServers(bootstrap).setTopics(transactionTopic).setGroupId("risk.fraud-cep-v1")
                 .setStartingOffsets(OffsetsInitializer.earliest())
                 .setValueOnlyDeserializer(new SimpleStringSchema()).build();
         WatermarkStrategy<TransactionEventV1> watermark = WatermarkStrategy
@@ -57,7 +59,7 @@ public final class FraudCepJob {
                 .setBootstrapServers(bootstrap)
                 .setDeliveryGuarantee(DeliveryGuarantee.AT_LEAST_ONCE)
                 .setRecordSerializer(KafkaRecordSerializationSchema.builder()
-                        .setTopic("risk-signal.v1")
+                        .setTopic(signalTopic)
                         .setValueSerializationSchema(new SimpleStringSchema()).build())
                 .build();
         probing.union(failed).map(FraudCepJob::json).sinkTo(sink).name("risk-signal-v1");

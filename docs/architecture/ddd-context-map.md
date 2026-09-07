@@ -34,6 +34,7 @@ The domain packages are framework-free and enforced by ArchUnit. Cross-context c
 - Case disposition requires a reason and authoritative `FRAUD`, `NORMAL`, or `UNCERTAIN` label.
 - Rating task claim is an atomic lease; partial Elasticsearch bulk failure fails the job rather than silently succeeding.
 - Canary routing for rules and models is deterministic by `sourceId + txnId`; shadow evaluation is observational and cannot change the active decision.
+- Rule deployment is source-bound. `MARKETING_AWARD` reuses the existing evaluation contract (`channel=API`, `bizType=PAYMENT`, positive amount) and is bound to the baseline rule sets; adding a business source must not widen `RiskRequest` enums or bypass the normal approval/publish lifecycle.
 - Kafka DLT payload access is confined to the operations adapter. APIs expose metadata only, and authorized replay publishes to the recorded original topic.
 - Offline facts are privacy-safe projections keyed by `source_id + txn_id`; account tokenization is performed before Hive persistence.
 

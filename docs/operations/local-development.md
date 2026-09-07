@@ -8,7 +8,8 @@ auth-platform. It is for a single developer machine only:
 ```bash
 cp .env.example .env
 # Replace every placeholder before continuing.
-docker compose --env-file .env up -d mysql redis kafka elasticsearch kibana
+./scripts/bootstrap-dev-infra.sh
+./scripts/compose.sh up -d elasticsearch kibana
 ./mvnw clean verify
 ./mvnw -pl fraud-gateway spring-boot:run
 ./mvnw -pl risk-admin spring-boot:run
@@ -24,7 +25,8 @@ The secure profile consumes auth-platform Casdoor at `:8000`; it never starts a 
 
 1. Start auth-platform infrastructure and provision risk identities as described in
    [the identity guide](../security/casdoor.md).
-2. Fill `.env` from `.env.example`. Keep all secret values local.
+2. Fill `.env` from `.env.example`, keep all secret values local, and run
+   `./scripts/bootstrap-dev-infra.sh` to provision the isolated shared resources.
 3. Start the dedicated risk relationship data plane:
 
    ```bash
@@ -44,7 +46,7 @@ The secure profile consumes auth-platform Casdoor at `:8000`; it never starts a 
 
    ```bash
    cd ../risk-platform
-   docker compose --env-file .env --profile apps up -d --build
+   ./scripts/compose.sh --profile apps up -d --build
    ```
 
 The console image compiles `VITE_CASDOOR_*` into its JavaScript bundle. Rebuild it after changing
@@ -60,7 +62,7 @@ CSP permits OIDC discovery and token calls.
 | Shared auth-platform Casdoor | http://localhost:8000 |
 | Risk auth-platform server | http://localhost:8212 |
 | Risk-only SpiceDB HTTP | http://localhost:8545 |
-| Nacos | http://localhost:8848/nacos |
+| Nacos (dev-infra) | http://localhost:48848/nacos |
 | Kibana | http://localhost:5601 |
 
 The browser redirect URI is exactly `http://localhost:5173/auth/callback` (or the configured
@@ -83,7 +85,18 @@ access, rule-draft creation, case claim/resolve, session restoration and SSO log
 
 ## Offline and observability profiles
 
-Run `./scripts/setup-hive.sh` after MySQL is healthy. It starts the `hive` profile and creates only
+OpenTelemetry + Tempo is the default tracing path for the four application containers. Start the shared stack before the app profile:
+
+```bash
+cd ../dev-infra && make marketing-obs
+cd ../risk-platform
+./scripts/compose.sh --profile full --profile apps up -d --build
+```
+
+The services appear in Grafana at `http://127.0.0.1:3001` as `risk-fraud-gateway`, `risk-admin`, `risk-decision-log` and `risk-profiling-realtime`. `.env` controls `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG`; set `OTEL_SDK_DISABLED=true` for immediate rollback. The former SkyWalking services are retained only behind `--profile legacy-skywalking`; never attach both agents to the same JVM. Shared privacy, asynchronous-boundary and troubleshooting rules live in `../dev-infra/docs/observability.md`.
+
+Run `./scripts/setup-hive.sh` after `./scripts/bootstrap-dev-infra.sh`. It starts the project-owned
+Hive Metastore while reusing the isolated `metastore_db` and `risk-warehouse` resources, and creates only
 opt-in local fixtures. Production facts are loaded from Decision/Outbox and case-label tables:
 
 ```bash
@@ -107,5 +120,6 @@ helm template risk-local deploy/helm/risk-platform >/tmp/risk-platform.yaml
 ```
 
 The Helm chart references an existing `risk-platform-secrets` Secret and deploys no identity
-provider. `docker compose down` stops containers without deleting data. Volume deletion is not a
-normal cleanup step and is intentionally omitted.
+provider. Project Compose owns Elasticsearch, Hive Metastore and the risk-only SpiceDB data plane;
+MySQL, Redis, Kafka, MinIO and Nacos are owned by `../dev-infra`. Neither daily stop path deletes
+volumes. Volume deletion is not a normal cleanup step and is intentionally omitted.

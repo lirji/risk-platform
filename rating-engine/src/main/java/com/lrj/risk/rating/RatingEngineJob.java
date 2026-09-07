@@ -46,8 +46,8 @@ public class RatingEngineJob {
 
     public static void main(String[] args) {
         String mysqlUrl = System.getenv().getOrDefault("MYSQL_URL",
-                "jdbc:mysql://127.0.0.1:13307/risk_platform?useSSL=false&allowPublicKeyRetrieval=true");
-        String mysqlUser = System.getenv().getOrDefault("MYSQL_USER", "root");
+                "jdbc:mysql://127.0.0.1:43306/risk_platform?useSSL=false&allowPublicKeyRetrieval=true");
+        String mysqlUser = System.getenv().getOrDefault("MYSQL_USER", "risk_platform");
         String mysqlPwd = requiredEnv("MYSQL_PWD");
         String esUrl = System.getenv().getOrDefault("ES_URL", "http://localhost:9200");
 

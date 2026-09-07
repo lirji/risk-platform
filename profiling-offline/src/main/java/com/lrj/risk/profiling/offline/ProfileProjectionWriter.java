@@ -20,9 +20,16 @@ final class ProfileProjectionWriter implements ForeachPartitionFunction<String>,
     private final String esUrl;
     private final String redisHost;
     private final int redisPort;
+    private final String redisPassword;
+    private final String redisKeyPrefix;
 
-    ProfileProjectionWriter(String esUrl, String redisHost, int redisPort) {
-        this.esUrl = esUrl; this.redisHost = redisHost; this.redisPort = redisPort;
+    ProfileProjectionWriter(String esUrl, String redisHost, int redisPort,
+                            String redisPassword, String redisKeyPrefix) {
+        this.esUrl = esUrl;
+        this.redisHost = redisHost;
+        this.redisPort = redisPort;
+        this.redisPassword = redisPassword;
+        this.redisKeyPrefix = redisKeyPrefix;
     }
 
     @Override
@@ -30,12 +37,15 @@ final class ProfileProjectionWriter implements ForeachPartitionFunction<String>,
         ObjectMapper mapper = new ObjectMapper();
         HttpClient http = HttpClient.newHttpClient();
         try (Jedis jedis = new Jedis(redisHost, redisPort)) {
+            if (!redisPassword.isBlank()) {
+                jedis.auth(redisPassword);
+            }
             while (rows.hasNext()) {
                 Map<String, Object> profile = mapper.readValue(rows.next(), new TypeReference<>() { });
                 String customerId = String.valueOf(profile.get("customer_id"));
                 Map<String, String> strings = new LinkedHashMap<>();
                 profile.forEach((key, value) -> strings.put(key, String.valueOf(value)));
-                jedis.hset("offline-profile:{" + customerId + "}", strings);
+                jedis.hset(redisKeyPrefix + "offline-profile:{" + customerId + "}", strings);
                 HttpRequest request = HttpRequest.newBuilder(URI.create(esUrl + "/customer-profiles/_doc/" + customerId))
                         .header("Content-Type", "application/json")
                         .PUT(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(profile))).build();

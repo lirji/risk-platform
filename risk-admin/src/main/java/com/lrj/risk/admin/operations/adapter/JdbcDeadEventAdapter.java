@@ -77,8 +77,9 @@ public class JdbcDeadEventAdapter implements DeadEventPort {
                 """, Timestamp.from(requestedAt), eventId) == 1;
     }
 
-    @KafkaListener(topics = {"transaction.v1.DLT", "decision.v1.DLT"},
-            groupId = "risk-admin-dlt-catalog-v1",
+    @KafkaListener(topics = {"${RISK_KAFKA_TRANSACTION_DLT_TOPIC:transaction.v1.DLT}",
+            "${RISK_KAFKA_DECISION_DLT_TOPIC:decision.v1.DLT}"},
+            groupId = "${RISK_KAFKA_ADMIN_DLT_GROUP:risk.admin-dlt-catalog-v1}",
             autoStartup = "${risk.operations.dlt-listener-enabled:false}")
     public void catalog(ConsumerRecord<String, String> record) {
         String eventId = "dlt-" + record.topic() + "-" + record.partition() + "-" + record.offset();

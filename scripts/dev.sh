@@ -111,13 +111,11 @@ load_env() {
   fi
   export RISK_UI_PORT="${RISK_UI_PORT:-15173}"
 
-  # Spring's dev profile intentionally keeps H2 for persistence, but Redis and
-  # Kafka still use the Compose services. Map their host-port overrides unless
-  # the caller supplied application-specific connection settings.
+  # Spring dev profile 保留 H2，Redis/Kafka 仍使用 dev-infra 宿主端口。
   REDIS_HOST="${REDIS_HOST:-localhost}"
-  REDIS_PORT="${REDIS_PORT:-${REDIS_HOST_PORT:-6379}}"
-  KAFKA_BOOTSTRAP="${KAFKA_BOOTSTRAP:-localhost:${KAFKA_HOST_PORT:-9092}}"
-  export REDIS_HOST REDIS_PORT KAFKA_BOOTSTRAP
+  REDIS_PORT="${REDIS_PORT:-46379}"
+  KAFKA_BOOTSTRAP="${KAFKA_BOOTSTRAP:-localhost:49092}"
+  export REDIS_HOST REDIS_PORT REDIS_PASSWORD REDIS_KEY_PREFIX KAFKA_BOOTSTRAP
 }
 
 compose() {
@@ -173,7 +171,10 @@ start_apps() {
   done
 
   printf 'Starting core infrastructure...\n'
-  compose up -d mysql redis kafka elasticsearch kibana
+  # 首次 bootstrap 已建好 Topic；日常 H2 开发只需 Redis/Kafka，避免无需求地启动 Nacos/MinIO/MySQL。
+  DEV_INFRA_ENV_FILE="${REPO_ROOT}/../dev-infra/.env" \
+    "${REPO_ROOT}/../dev-infra/bin/dev-infra" up redis7 kafka38
+  compose up -d elasticsearch kibana
 
   printf 'Building backend applications with the Maven Wrapper...\n'
   (
@@ -236,7 +237,8 @@ show_status() {
 
   if command -v docker >/dev/null 2>&1 && [[ -f "${ENV_FILE}" ]]; then
     printf '\nCore containers:\n'
-    compose ps mysql redis kafka elasticsearch kibana
+    compose ps elasticsearch kibana
+    "${REPO_ROOT}/../dev-infra/bin/dev-infra" status || true
   fi
 
   [[ "${any_stopped}" == false ]]

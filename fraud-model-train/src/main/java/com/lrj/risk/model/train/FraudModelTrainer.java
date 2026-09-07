@@ -105,7 +105,7 @@ public final class FraudModelTrainer {
                 .master(System.getenv().getOrDefault("SPARK_MASTER", "local[*]"))
                 .config("spark.ui.enabled", "false").config("spark.sql.session.timeZone", "UTC")
                 .config("spark.sql.catalogImplementation", "hive")
-                .config("spark.sql.warehouse.dir", "s3a://warehouse")
+                .config("spark.sql.warehouse.dir", "s3a://risk-warehouse")
                 .config("spark.hadoop.hive.metastore.uris", System.getenv().getOrDefault("HIVE_METASTORE_URIS", "thrift://localhost:9083"))
                 .config("spark.hadoop.fs.s3a.endpoint", System.getenv().getOrDefault("S3_ENDPOINT", "http://localhost:9000"))
                 .config("spark.hadoop.fs.s3a.access.key", requiredEnv("S3_ACCESS_KEY"))

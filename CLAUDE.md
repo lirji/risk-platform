@@ -27,9 +27,10 @@ Java 21 / Spring Boot 3.3.5 / Drools 8.44.2.Final。离线计算用 Spark 4.0，
 ## 本地基础设施
 
 ```bash
-docker compose up -d                 # 实时栈: MySQL(13307→3306) Redis(6379) Kafka(9092) ES(9200) Kibana(5601) Logstash DolphinScheduler(12345)
-docker compose --profile hive up -d  # 离线栈: 额外起 MinIO(9000/9001) + Hive Metastore(9083)，由 ./scripts/setup-hive.sh 统一拉起
-docker compose down -v               # 停并清数据卷
+./scripts/bootstrap-dev-infra.sh      # 首次/完整环境: 幂等初始化共享 MySQL/Redis/Kafka/MinIO/Nacos
+./scripts/compose.sh up -d elasticsearch kibana
+./scripts/setup-hive.sh               # 项目专属 Hive Metastore，数据库与对象存储复用 dev-infra
+./scripts/compose.sh stop              # 不删除数据卷；禁止日常使用 down -v
 ```
 
 `scripts/` 下是各链路的一键初始化脚本：`setup-es.sh`（ES 索引模板）、`setup-hive.sh`（MinIO+Metastore 建库灌数）、`setup-rating.sh`（MySQL 配置中心 + ES 标签源）、`retrain.sh`（重训模型，供 DolphinScheduler 调度）。
@@ -41,12 +42,15 @@ docker compose down -v               # 停并清数据卷
 - **架构 B / 实时拦截**：`fraud-gateway` 同步决策接入层。一笔交易 → 拉特征 → `fraud-engine`（Drools）→ 返回风险等级，**同步返回银行后再异步发 Kafka**。
 - **架构 A / 离线评级**：`rating-engine` 任务驱动的 Spark 批作业，配置（模型/规则/阈值/任务）全存 MySQL“改库不改代码”，输入是 Hive 离线宽表 JOIN ES 行为标签，结果写 ES `es-risk-store`。
 
-**Kafka 扇出是数据闭环的核心**：`fraud-gateway` 在 Decision/Outbox 同事务提交后，由 relay 发布 `transaction.v1` 与 `decision.v1`（按账号分区），多个 consumer group 并行消费：
-- `profiling-realtime`（group `realtime-feature`）→ 用 Redis 原子操作算窗口特征 → 写回 `feature:{账号}` Hash。
-- Logstash（group `logstash-es`）→ 清洗+脱敏（账号掩码 + HMAC 一致性哈希 `acct_hash`）→ 写 ES 按日滚动索引 `txn-YYYY.MM.dd`。
-下一笔交易评估时 `fraud-gateway` 读到刚更新的 `feature:{账号}`，特征类规则才会命中——所以特征是“T+ε”的，调试累计/频次规则时要连发多笔。
+**Kafka 扇出是数据闭环的核心**：`fraud-gateway` 在 Decision/Outbox 同事务提交后，由 relay 将
+`transaction.v1` / `decision.v1` 载荷发布到共享 Broker 的 `risk.transaction.v1` /
+`risk.decision.v1`（按账号分区），多个带 `risk.` 前缀的 consumer group 并行消费：
+- `profiling-realtime` → 用 Redis 原子操作算窗口特征 → 写回 `risk:feature:{账号}` Hash。
+- Logstash → 清洗+脱敏（账号掩码 + HMAC 一致性哈希 `acct_hash`）→ 写 ES 按日滚动索引 `txn-YYYY.MM.dd`。
+下一笔交易评估时 `fraud-gateway` 读到刚更新的 `risk:feature:{账号}`，特征类规则才会命中——所以特征是“T+ε”的，调试累计/频次规则时要连发多笔。
 
-**Kafka 双 listener（容易踩坑）**：宿主机进程走 `localhost:9092`（PLAINTEXT），docker 网络内容器（如 Logstash）走 `kafka:29092`（INTERNAL）。
+**Kafka 双 listener（容易踩坑）**：宿主机进程走 `localhost:49092`，加入 `dev-infra`
+网络的容器（如 Logstash）走 `infra-kafka38:9092`。
 
 **规则引擎结构**：DRL 在 `fraud-engine/.../rules/fraud/`，用 **agenda-group** 把规则分场景集（blacklist / threshold / model），按交易来源绑定要执行的规则集；金额分档用决策表 CSV（`amount-tier.csv`，业务方可维护）。决策聚合 = 取所有命中规则的最高等级，等级→动作映射 LOW=ALLOW / MEDIUM=CHALLENGE / HIGH=REVIEW / REJECT=REJECT。规则必须经 `risk-admin` 的草稿→提审→他人批准→发布流程，管理面用带 `service.runtime.deploy` 的服务 JWT 调 gateway 内部部署接口；不要恢复裸 DRL 公网接口。
 

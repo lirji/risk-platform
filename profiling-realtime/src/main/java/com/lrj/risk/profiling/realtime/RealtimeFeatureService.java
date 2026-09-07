@@ -81,11 +81,14 @@ public class RealtimeFeatureService {
     private final StringRedisTemplate redis;
     private final DefaultRedisScript<Long> updateScript = new DefaultRedisScript<>(UPDATE_LUA, Long.class);
     private final ZoneId featureZone;
+    private final String keyPrefix;
 
     public RealtimeFeatureService(StringRedisTemplate redis,
-                                  @Value("${risk.feature.zone:UTC}") String featureZone) {
+                                  @Value("${risk.feature.zone:UTC}") String featureZone,
+                                  @Value("${risk.redis.key-prefix:}") String keyPrefix) {
         this.redis = redis;
         this.featureZone = ZoneId.of(featureZone);
+        this.keyPrefix = keyPrefix;
     }
 
     public void onTransaction(TransactionEventV1 event) {
@@ -93,8 +96,9 @@ public class RealtimeFeatureService {
         String hashTag = "{" + account + "}";
         String eventDate = event.eventTime().atZone(featureZone).toLocalDate().format(YYYYMMDD);
         Long dailyAmount = redis.execute(updateScript, List.of(
-                        "feature:" + hashTag, "vel:" + hashTag, "devices:" + hashTag,
-                        "counterparties:" + hashTag, "inbox:realtime-feature:" + hashTag),
+                        keyPrefix + "feature:" + hashTag, keyPrefix + "vel:" + hashTag,
+                        keyPrefix + "devices:" + hashTag, keyPrefix + "counterparties:" + hashTag,
+                        keyPrefix + "inbox:realtime-feature:" + hashTag),
                 event.metadata().eventId(), eventDate, Long.toString(event.amountMinor()),
                 Long.toString(event.eventTime().toEpochMilli()),
                 Long.toString(FeatureAccumulator.VELOCITY_WINDOW_MILLIS),

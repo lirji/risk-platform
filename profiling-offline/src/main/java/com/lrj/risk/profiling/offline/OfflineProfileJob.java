@@ -26,7 +26,7 @@ public final class OfflineProfileJob {
                 .config("spark.ui.enabled", "false").config("spark.sql.session.timeZone", "UTC")
                 .config("spark.sql.catalogImplementation", "hive")
                 .config("spark.hadoop.hive.metastore.uris", metastore)
-                .config("spark.sql.warehouse.dir", "s3a://warehouse")
+                .config("spark.sql.warehouse.dir", "s3a://risk-warehouse")
                 .config("spark.hadoop.fs.s3a.endpoint", endpoint)
                 .config("spark.hadoop.fs.s3a.access.key", requiredEnv("S3_ACCESS_KEY"))
                 .config("spark.hadoop.fs.s3a.secret.key", requiredEnv("S3_SECRET_KEY"))
@@ -43,7 +43,9 @@ public final class OfflineProfileJob {
                 profiles.toJSON().foreachPartition(new ProfileProjectionWriter(
                         System.getenv().getOrDefault("ES_URL", "http://localhost:9200"),
                         System.getenv().getOrDefault("REDIS_HOST", "localhost"),
-                        Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "6379"))));
+                        Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "6379")),
+                        System.getenv().getOrDefault("REDIS_PASSWORD", ""),
+                        System.getenv().getOrDefault("REDIS_KEY_PREFIX", "")));
             }
         } finally {
             spark.stop();

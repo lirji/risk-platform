@@ -16,7 +16,8 @@ public class TransactionConsumer {
         this.objectMapper = objectMapper;
     }
 
-    @KafkaListener(topics = KafkaTopicConfig.TOPIC_TRANSACTION_V1, groupId = "realtime-feature-v1")
+    @KafkaListener(topics = "${RISK_KAFKA_TRANSACTION_TOPIC:transaction.v1}",
+            groupId = "${RISK_KAFKA_REALTIME_GROUP:risk.realtime-feature-v1}")
     public void onMessage(String payload) {
         try {
             featureService.onTransaction(objectMapper.readValue(payload, TransactionEventV1.class));

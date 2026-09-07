@@ -18,6 +18,7 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       timeout: 300ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
@@ -36,6 +37,8 @@ spring:
           enabled: false
 
 risk:
+  redis:
+    key-prefix: ${REDIS_KEY_PREFIX:}
   operations:
     dlt-listener-enabled: ${DLT_LISTENER_ENABLED:false}
   authz:

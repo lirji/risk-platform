@@ -10,6 +10,10 @@ Gateway migrations use the default Flyway history table. Management bounded cont
 
 Local H2 runs in MySQL compatibility mode for fast integration tests; production migration rehearsal must still run against the supported MySQL 8 version.
 
+The local development database now uses the shared MySQL 8.4 instance managed by `../dev-infra`.
+Its one-time data move, verification evidence and rollback boundary are recorded in
+[the dev-infra migration record](dev-infra.md).
+
 The current management schema is at admin migration V5. V5 adds the unified Kafka-DLT catalog;
 it stores the original topic and replay metadata separately from the Outbox dead-event source. The
 operations list API deliberately omits the retained payload. Before enabling the DLT listener,

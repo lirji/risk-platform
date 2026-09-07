@@ -66,6 +66,11 @@ jobs:
       - run: docker compose --env-file .env.example --profile full --profile apps --profile hive config --quiet
       - name: Verify identity is external
         run: '! docker compose --env-file .env.example --profile full --profile apps config --services | grep -qx casdoor'
+      - name: Verify OTel is the default apps agent
+        run: |
+          docker compose --env-file .env.example --profile apps config | grep -q -- '-javaagent:/otel/opentelemetry-javaagent.jar'
+          ! docker compose --env-file .env.example --profile apps config | grep -q -- '-javaagent:/skywalking/'
+          docker compose --env-file .env.example --profile legacy-skywalking config --services | grep -qx skywalking-ui
       - run: helm lint deploy/helm/risk-platform
       - run: helm template risk-ci deploy/helm/risk-platform > /tmp/risk-platform.yaml
       - run: for file in connect/*.json observability/grafana/dashboards/*.json es-init/*.json casdoor/*.json; do jq -e . "$file" >/dev/null; done
