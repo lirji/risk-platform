@@ -344,3 +344,22 @@ a { color: inherit; text-decoration: none; }
 }
 
 .distribution-empty { display: grid; place-items: center; min-height: 128px; color: var(--muted); }
+
+.decision-pager { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: flex-end; padding-top: 16px; }
+.table-wrap:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.data-table th { font-size: 12px; color: #aec3ce; }
+.data-table td { font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
+.data-table .mono { min-width: 10ch; }
+.data-table tbody tr:focus-within { background: var(--surface-2); }
+.dialog__head p, .drawer__body, .dialog__body { overflow-wrap: anywhere; }
+.dialog__head p { font-size: 13px; }
+.dialog__footer { flex-wrap: wrap; }
+@media (min-height: 540px) {
+  .dialog .dialog__footer { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
+  .dialog { scroll-padding-bottom: 88px; }
+}
+@media (max-width: 600px) {
+  .drawer { width: 100%; }
+  .drawer .drawer-actions { grid-template-columns: minmax(0, 1fr); }
+  .dialog__footer button, .toolbar button, .decision-pager button { min-height: 42px; }
+}
