@@ -363,3 +363,16 @@ a { color: inherit; text-decoration: none; }
   .drawer .drawer-actions { grid-template-columns: minmax(0, 1fr); }
   .dialog__footer button, .toolbar button, .decision-pager button { min-height: 42px; }
 }
+
+.audit-payload {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.audit-payload:focus-visible { outline: 2px solid var(--text); }

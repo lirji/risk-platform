@@ -32,11 +32,16 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 }
 
 export function Modal({ open, onOpenChange, title, description, children, footer, wide = false }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className={clsx('dialog', wide && 'dialog--wide')}><div className="dialog__head"><div><Dialog.Title>{title}</Dialog.Title>{description && <Dialog.Description>{description}</Dialog.Description>}</div><Dialog.Close asChild><IconButton label="关闭" icon={X} /></Dialog.Close></div><div className="dialog__body">{children}</div>{footer && <div className="dialog__footer">{footer}</div>}</Dialog.Content></Dialog.Portal></Dialog.Root>
+  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className={clsx('dialog', wide && 'dialog--wide')}><div className="dialog__head"><div><Dialog.Title>{title}</Dialog.Title>{description && <Dialog.Description>{description}</Dialog.Description>}</div><Dialog.Close className="icon-button" aria-label="关闭"><X size={18} aria-hidden="true" /></Dialog.Close></div><div className="dialog__body">{children}</div>{footer && <div className="dialog__footer">{footer}</div>}</Dialog.Content></Dialog.Portal></Dialog.Root>
 }
 
-export function Drawer({ open, onOpenChange, title, children, footer }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode; footer?: ReactNode }) {
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="drawer"><div className="dialog__head"><Dialog.Title>{title}</Dialog.Title><Dialog.Close asChild><IconButton label="关闭" icon={X} /></Dialog.Close></div><div className="drawer__body">{children}</div>{footer && <div className="dialog__footer">{footer}</div>}</Dialog.Content></Dialog.Portal></Dialog.Root>
+export function Drawer({ open, onOpenChange, title, children, footer, returnFocus }: { returnFocus?: HTMLElement | null; open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode; footer?: ReactNode }) {
+  return <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="drawer" onCloseAutoFocus={(event) => {
+    if (returnFocus?.isConnected) {
+      event.preventDefault()
+      returnFocus.focus()
+    }
+  }}><div className="dialog__head"><Dialog.Title>{title}</Dialog.Title><Dialog.Close className="icon-button" aria-label="关闭"><X size={18} aria-hidden="true" /></Dialog.Close></div><div className="drawer__body">{children}</div>{footer && <div className="dialog__footer">{footer}</div>}</Dialog.Content></Dialog.Portal></Dialog.Root>
 }
 
 export function PageState({ loading, error, empty, emptyText = '暂无数据', onRetry, children }: { loading?: boolean; error?: string; empty?: boolean; emptyText?: string; onRetry?: () => void; children?: ReactNode }) {

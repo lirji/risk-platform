@@ -24,13 +24,13 @@ const DECISION = {
   createdAt: '2026-07-22T12:00:00Z',
 }
 
-async function mockConsoleApi(page: Page, decisions: typeof DECISION[] = [], decisionDelay = 0) {
+async function mockConsoleApi(page: Page, decisions: typeof DECISION[] = [], decisionReady?: Promise<void>) {
   await page.route('**/api/v1/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname
     let body: unknown = []
     if (pathname === '/api/v1/auth/me') body = SESSION
     else if (pathname === '/api/v1/decisions') {
-      if (decisionDelay) await new Promise((resolve) => setTimeout(resolve, decisionDelay))
+      if (decisionReady) await decisionReady
       body = { content: decisions, total: decisions.length, page: 0, size: 50 }
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -69,7 +69,10 @@ test('restores the dev session and navigates the management console', async ({ p
 })
 
 test('keeps loading, hover, and primary action surfaces readable in the dark theme', async ({ page }) => {
-  await mockConsoleApi(page, [DECISION], 350)
+  // 在断言完成前保留加载态，避免机器负载决定是否能观察到骨架屏。
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => { release = resolve })
+  await mockConsoleApi(page, [DECISION], ready)
   await page.goto('/dashboard')
 
   const skeleton = page.locator('.state--loading .skeleton').first()
@@ -77,6 +80,7 @@ test('keeps loading, hover, and primary action surfaces readable in the dark the
   const skeletonBackground = await skeleton.evaluate((element) => getComputedStyle(element).backgroundImage)
   expect(skeletonBackground).toContain('rgb(16, 37, 48)')
   expect(skeletonBackground).not.toContain('rgb(242, 242, 242)')
+  release()
 
   await page.goto('/decisions')
   const row = page.locator('.data-table--interactive tbody tr').first()
@@ -120,4 +124,24 @@ test('keeps sidebar icons centered after collapsing', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.app-shell')).toHaveClass(/app-shell--collapsed/)
   await expect(page.getByRole('button', { name: '展开侧边栏' })).toBeVisible()
+})
+
+test('审计详情保留长编号和原文，关闭后回到原行', async ({ page }) => {
+  await mockConsoleApi(page)
+  const resource = 'rule-' + '0123456789'.repeat(8)
+  const details = '{"amount":9007199254740993}'
+  await page.route('**/api/v1/audit', route => route.fulfill({ json: [{
+    id: 'a1', resource_id: resource, resource_type: 'RULE', actor_id: 'operator',
+    created_at: '2026-12-25T19:30:00Z', action: 'PUBLISH', details_json: details,
+  }] }))
+  await page.goto('/audit')
+  const trigger = page.getByRole('button', { name: '查看详情 ' + resource })
+  await trigger.click()
+  const drawer = page.getByRole('dialog', { name: '审计记录详情' })
+  await expect(drawer).toContainText(resource)
+  await expect(drawer.locator('pre')).toHaveText(details)
+  await drawer.getByRole('button', { name: '关闭' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(trigger).toBeFocused()
 })
