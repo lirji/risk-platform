@@ -25,21 +25,28 @@ export default function DashboardPage() {
     { key: 'source', label: '来源', render: (row) => row.sourceId },
     { key: 'risk', label: '风险', render: (row) => <RiskBadge level={row.riskLevel} /> },
     { key: 'action', label: '决策动作', render: (row) => <span className="action-label">{row.action}</span> },
-    { key: 'time', label: '时间', align: 'right', render: (row) => formatDate(row.createdAt) },
+    { key: 'time', label: '时间（北京时间）', align: 'right', render: (row) => formatDate(row.createdAt) },
   ]
 
   return <>
-    <PageHeader eyebrow="COMMAND OVERVIEW" title="实时风险态势" description="把决策、案件与数据链路收拢到一张可操作的风险地图。" actions={<Button className={resource.refreshing ? 'is-loading' : undefined} icon={RefreshCw} aria-busy={resource.refreshing} onClick={() => void resource.reload()} disabled={resource.refreshing}>{resource.refreshing ? '正在刷新' : '刷新数据'}</Button>} />
+    <PageHeader eyebrow="COMMAND OVERVIEW" title="实时风险态势" description="风险分布按最近最多 100 条决策统计，案件和死信单独计数。" actions={<Button className={resource.refreshing ? 'is-loading' : undefined} icon={RefreshCw} aria-busy={resource.refreshing} onClick={() => void resource.reload()} disabled={resource.refreshing}>{resource.refreshing ? '正在刷新' : '刷新数据'}</Button>} />
     <PageState loading={resource.loading} error={resource.error} onRetry={() => void resource.reload()}>{resource.data && <>
       <section className="metric-grid">
-        <MetricCard icon={AlertOctagon} label="近期待审决策" value={high} hint="高风险与拒绝" tone="red" trend={`${Math.round(high / Math.max(decisions.length, 1) * 100)}%`} />
+        <MetricCard icon={AlertOctagon} label="高风险及拒绝" value={high} hint="占本次样本" tone="red" trend={decisions.length ? `${Math.round(high / decisions.length * 100)}%` : undefined} />
         <MetricCard icon={BriefcaseBusiness} label="未结案件" value={openCases} hint="等待分析师处置" tone="amber" />
-        <MetricCard icon={Radar} label="决策样本" value={resource.data.decisions.total} hint="当前检索窗口" tone="green" />
+        <MetricCard icon={Radar} label="决策样本" value={decisions.length} hint="本次返回记录" tone="green" />
         <MetricCard icon={Activity} label="死信事件" value={resource.data.dead.length} hint="需要授权重放" tone={resource.data.dead.length ? 'red' : 'blue'} />
       </section>
       <section className="dashboard-grid section-gap">
-        <article className="panel panel--chart"><SectionHeader title="风险等级分布" meta="最近 100 条决策" /><RiskChart labels={['低风险', '中风险', '高风险', '拒绝']} values={buckets} summary="最近决策按风险等级分布" /></article>
-        <article className="panel health-panel"><SectionHeader title="链路健康" meta={<span className="live-label"><span /> LIVE</span>} /><div className="health-score"><div className="health-score__ring"><strong>{resource.data.dead.length ? '92' : '99'}</strong><small>/ 100</small></div><div><strong>{resource.data.dead.length ? '链路轻度降级' : '全部系统运行正常'}</strong><p>数据新鲜度实时，决策持久化正常。</p></div></div><div className="health-list"><div><span><ShieldCheck size={16} />决策持久化</span><b className="status-ok">正常</b></div><div><span><Activity size={16} />Outbox 队列</span><b className={resource.data.dead.length ? 'status-warn' : 'status-ok'}>{resource.data.dead.length ? '存在死信' : '无积压'}</b></div><div><span><BriefcaseBusiness size={16} />案件闭环</span><b>{openCases} 待处理</b></div></div><Link className="panel-link" to="/operations">进入运维中心 <span>→</span></Link></article>
+        <article className="panel panel--chart"><SectionHeader title="风险等级分布" meta={`${decisions.length} 条样本`} />{decisions.length ? <RiskChart labels={['低风险', '中风险', '高风险', '拒绝']} values={buckets} summary="最近决策按风险等级分布" /> : <p className="distribution-empty">本次未返回决策，暂无风险分布</p>}</article>
+        <article className="panel health-panel">
+          <SectionHeader title="处置入口" meta="本次查询" />
+          <div className="risk-queues">
+            <Link to="/cases"><BriefcaseBusiness size={18} />未结案件<strong>{openCases}</strong>→</Link>
+            <Link to="/operations"><Activity size={18} />死信事件<strong>{resource.data.dead.length}</strong>→</Link>
+            <Link to="/decisions"><ShieldCheck size={18} />全部决策<strong>{resource.data.decisions.total}</strong>→</Link>
+          </div>
+        </article>
       </section>
       <article className="panel section-gap"><SectionHeader title="最新风险决策" meta={`${decisions.length} 条样本`} action={<Link className="text-link" to="/decisions">查看全部</Link>} /><DataTable rows={decisions.slice(0, 7)} columns={columns} rowKey={(row) => row.decisionId} /></article>
     </>}</PageState>
