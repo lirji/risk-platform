@@ -17,6 +17,9 @@ Desktop.ini
 .settings/
 .factorypath
 **/out/
+# 保留领域出站端口，其他 out 目录仍视为构建产物。
+!fraud-engine/src/main/java/com/lrj/risk/fraud/application/port/out/
+!fraud-gateway/src/main/java/com/lrj/risk/fraud/gateway/decision/application/port/out/
 .claude/settings.local.json
 
 # 本地环境与密钥；示例配置仍需纳入版本控制
