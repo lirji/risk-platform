@@ -11,6 +11,9 @@ import java.util.Map;
 
 import com.lrj.risk.contracts.kernel.TransactionKey;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ContractTest {
 
@@ -36,6 +39,29 @@ class ContractTest {
         features.put("daily_count", "9");
         assertEquals(List.of(), event.hitRules());
         assertEquals(Map.of(), event.featureSnapshot());
+    }
+
+    @ParameterizedTest(name = "rejects fraudScore={0}")
+    @MethodSource("invalidFraudScores")
+    void decisionRejectsInvalidFraudScore(double score) {
+        assertThrows(IllegalArgumentException.class, () -> decisionWithScore(score));
+    }
+
+    private static double[] invalidFraudScores() {
+        return new double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY,
+                Math.nextDown(0.0), Math.nextUp(1.0)};
+    }
+
+    @ParameterizedTest(name = "preserves fraudScore={0}")
+    @ValueSource(doubles = {0.0, 1.0, 0.375})
+    void decisionPreservesValidFraudScore(double score) {
+        assertEquals(score, decisionWithScore(score).fraudScore());
+    }
+
+    private static DecisionEventV1 decisionWithScore(double score) {
+        EventMetadataV1 metadata = EventMetadataV1.create("correlation", "bank-a", "txn-1", Instant.EPOCH);
+        return new DecisionEventV1(metadata, "decision-1", DecisionRiskLevel.LOW,
+                DecisionAction.ALLOW, score, List.of(), Map.of(), "rules-1", "model-1", 2);
     }
 
     @Test

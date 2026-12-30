@@ -25,7 +25,7 @@ public record DecisionEventV1(
         featureSnapshot = featureSnapshot == null ? Map.of() : Map.copyOf(featureSnapshot);
         ContractValidation.text(ruleVersion, "ruleVersion");
         ContractValidation.text(modelVersion, "modelVersion");
-        if (fraudScore < 0 || fraudScore > 1) {
+        if (!Double.isFinite(fraudScore) || fraudScore < 0 || fraudScore > 1) {
             throw new IllegalArgumentException("fraudScore must be between 0 and 1");
         }
         if (costMs < 0) {
